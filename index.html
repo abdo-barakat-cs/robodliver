@@ -1,0 +1,1156 @@
+<!doctype html>
+<html lang="en" dir="ltr">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<meta name="color-scheme" content="light" />
+<link rel="icon" href="data:," />
+<title>RoboDliver — Delivery Robot Route Planner</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700&family=Barlow:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+  :root{
+    color-scheme: light;
+    --paper:#f3ead8;
+    --paper2:#ede0c6;
+    --sheet:#fbf6e9;
+    --sheet2:#f6eeda;
+    --ink:#1c1913;
+    --muted:#6d6350;
+    --line:#c9b995;
+    --red:#b7372a;
+    --red-dark:#8c281e;
+    --red-wash:rgba(183,55,42,.18);
+    --olive:#767a4c;
+    --olive-dark:#52562f;
+    --olive-wash:rgba(118,122,76,.38);
+    --khaki:#d9c69a;
+    --sq-light:#fbf6e9;
+    --sq-dark:#eadfc6;
+    --wall:#2a251c;
+    --slow:#ddd0a4;
+  }
+  *{box-sizing:border-box}
+  html{-webkit-text-size-adjust:100%}
+  body{
+    margin:0;
+    font-family:"Barlow",system-ui,sans-serif;
+    background-color:var(--paper);
+    background-image:
+      linear-gradient(90deg, transparent 0 54px, rgba(183,55,42,.32) 54px 56px, transparent 56px),
+      linear-gradient(rgba(28,25,19,.055) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(28,25,19,.055) 1px, transparent 1px);
+    background-size:auto, 28px 28px, 28px 28px;
+    color:var(--ink);
+    padding-bottom:max(env(safe-area-inset-bottom,0px), var(--bottom-padding,0px));
+  }
+  button{font-family:inherit;cursor:pointer}
+  button:focus-visible,[tabindex]:focus-visible{outline:2.5px dashed var(--red);outline-offset:3px}
+  .mono{font-family:"IBM Plex Mono",monospace}
+
+  .wrap{max-width:1180px;margin:0 auto;padding:20px 18px 44px 72px}
+
+  /* ---------- header: dispatch sheet masthead ---------- */
+  header.top{
+    display:flex;align-items:center;gap:16px;flex-wrap:wrap;
+    padding:4px 2px 16px;margin-bottom:22px;
+    border-bottom:3px solid var(--ink);
+    box-shadow:0 5px 0 -3px var(--ink);
+  }
+  .brand{display:flex;align-items:center;gap:14px;min-width:0}
+  .brand .bot-badge{
+    width:56px;height:56px;flex:0 0 56px;border-radius:3px;
+    background:var(--sheet);border:2px solid var(--ink);
+    display:grid;place-items:center;transform:rotate(-2deg);
+    box-shadow:3px 3px 0 var(--red);
+  }
+  .brand .bot-badge svg{width:44px;height:44px}
+  h1{
+    font-family:"Barlow Condensed",sans-serif;font-weight:700;text-transform:uppercase;
+    font-size:clamp(36px,5.5vw,52px);margin:0;line-height:.95;letter-spacing:.03em;
+  }
+  h1 .latin{text-decoration:underline wavy var(--red) 3px;text-underline-offset:6px}
+  .subtitle{color:var(--muted);font-size:15.5px;margin-top:5px;max-width:52ch}
+  .chips{margin-inline-start:auto;display:flex;gap:10px;flex-wrap:wrap}
+  .chip{
+    font-family:"IBM Plex Mono",monospace;font-size:11.5px;letter-spacing:.06em;text-transform:uppercase;
+    padding:7px 11px;border-radius:2px;
+    border:1.5px dashed var(--muted);background:var(--sheet);color:var(--muted);
+    display:inline-flex;align-items:center;gap:7px;min-height:34px;transform:rotate(-.6deg);
+  }
+  .chip + .chip{transform:rotate(.5deg)}
+  .chip b{color:var(--ink)}
+  .chip .dot{width:8px;height:8px;background:var(--red)}
+
+  /* ---------- layout ---------- */
+  .layout{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(300px,.85fr);gap:24px;align-items:start}
+  @media (max-width:900px){.layout{grid-template-columns:1fr}}
+
+  .card{
+    background:var(--sheet);border:2px solid var(--ink);border-radius:3px;
+    box-shadow:6px 6px 0 rgba(28,25,19,.88);
+  }
+
+  /* ---------- board ---------- */
+  .board-card{padding:16px}
+  .board-head{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:12px}
+  .status{display:flex;align-items:center;gap:10px;font-weight:600;font-size:16.5px;min-height:40px}
+  .status .lamp{width:13px;height:13px;background:var(--olive);flex:0 0 13px;border:2px solid var(--ink)}
+  .status.thinking .lamp{background:var(--red);animation:blink .7s steps(2,start) infinite}
+  .status.bad .lamp{background:var(--ink)}
+  @keyframes blink{50%{opacity:.25}}
+  .live-readout{
+    margin-inline-start:auto;font-family:"IBM Plex Mono",monospace;font-size:12.5px;
+    color:var(--muted);background:var(--sheet2);border:1.5px dashed var(--line);
+    padding:7px 12px;border-radius:2px;direction:ltr;min-height:36px;
+    display:flex;align-items:center;gap:.4em;flex-wrap:wrap;
+  }
+  .live-readout b{color:var(--red)}
+
+  .manifest-strip{
+    display:flex;justify-content:space-between;gap:8px 16px;flex-wrap:wrap;
+    font-family:"IBM Plex Mono",monospace;font-size:11px;letter-spacing:.14em;text-transform:uppercase;
+    color:var(--muted);border-top:1.5px dashed var(--line);border-bottom:1.5px dashed var(--line);
+    padding:7px 2px;margin-bottom:14px;
+  }
+  .manifest-strip b{color:var(--red);font-weight:600}
+
+  .board-frame{
+    background:var(--paper2);border:2px solid var(--ink);border-radius:3px;
+    padding:26px 14px 14px 30px;position:relative;
+  }
+  .coord-top,.coord-side{
+    position:absolute;color:var(--muted);font-family:"IBM Plex Mono",monospace;font-size:10.5px;
+    display:grid;pointer-events:none;direction:ltr;
+  }
+  .coord-top{top:6px;left:30px;right:14px;grid-template-columns:repeat(10,1fr);text-align:center}
+  .coord-side{left:8px;top:26px;bottom:14px;grid-template-rows:repeat(10,1fr);align-items:center;text-align:center;width:14px}
+  .board{
+    position:relative;direction:ltr;border-radius:2px;overflow:hidden;
+    border:2px solid var(--ink);aspect-ratio:1/1;background:var(--sq-light);
+  }
+  .cells{display:grid;grid-template-columns:repeat(10,1fr);grid-template-rows:repeat(10,1fr);
+    position:absolute;inset:0}
+  .cell{
+    border:0;border-right:1px solid rgba(28,25,19,.16);border-bottom:1px solid rgba(28,25,19,.16);
+    padding:0;margin:0;position:relative;min-height:0;
+    background:var(--sq-light);
+    display:grid;place-items:center;
+    -webkit-tap-highlight-color:transparent;
+  }
+  .cell.dark{background:var(--sq-dark)}
+  .cell .terrain{font-family:"IBM Plex Mono",monospace;font-weight:600;pointer-events:none;line-height:1}
+  .cell.wall{background:var(--sq-dark)}
+  .cell.wall::before{
+    content:"";position:absolute;inset:7%;border-radius:2px;border:2px solid var(--ink);
+    background:
+      repeating-linear-gradient(45deg,transparent 0 6px,rgba(243,234,216,.30) 6px 8px),
+      var(--wall);
+  }
+  .cell.slow{
+    background:
+      repeating-linear-gradient(-45deg,transparent 0 7px,rgba(82,86,47,.30) 7px 10px),
+      var(--slow);
+  }
+  .cell.slow .terrain{color:var(--olive-dark);font-size:clamp(13px,2.6vw,20px)}
+  .cell .g-label{
+    position:absolute;inset-inline-start:3px;top:2px;
+    font-family:"IBM Plex Mono",monospace;font-size:clamp(8px,1.5vw,11px);font-weight:600;
+    color:var(--olive-dark);opacity:0;pointer-events:none;
+  }
+  .cell.visited{background:var(--olive-wash)}
+  .cell.visited.dark{background:rgba(118,122,76,.52)}
+  .cell.visited .g-label{opacity:1}
+  .cell.visited.slow{background:rgba(118,122,76,.58)}
+  .cell.frontier::after{
+    content:"";position:absolute;width:30%;height:30%;border-radius:50%;
+    border:2.5px dashed var(--red);pointer-events:none;
+  }
+  .cell.current{box-shadow:inset 0 0 0 3px var(--red);z-index:2}
+  .cell.on-path{background:var(--red-wash)}
+  .cell.on-path.dark{background:rgba(183,55,42,.30)}
+  .cell.traveled{background:rgba(183,55,42,.42)}
+  .cell .marker{position:absolute;inset:0;display:grid;place-items:center;pointer-events:none;z-index:3}
+  .cell .start-ring{width:72%;height:72%;border-radius:50%;border:3px dashed var(--olive-dark)}
+  .cell .goal-parcel{width:78%;height:78%}
+  .cell.goal-reached .goal-parcel{animation:parcelJump .55s ease 3}
+  @keyframes parcelJump{0%,100%{transform:translateY(0) rotate(0)}40%{transform:translateY(-22%) rotate(-7deg)}70%{transform:translateY(-8%) rotate(5deg)}}
+  .cell .tag{
+    position:absolute;bottom:1px;inset-inline-end:3px;z-index:4;
+    font-family:"IBM Plex Mono",monospace;font-size:clamp(8px,1.5vw,11px);font-weight:600;
+    pointer-events:none;
+  }
+  .cell .tag.s{color:var(--olive-dark)}
+  .cell .tag.g{color:var(--red)}
+
+  .path-svg{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:4}
+  .path-svg polyline{fill:none;stroke-linecap:round;stroke-linejoin:round}
+  .path-under{stroke:rgba(28,25,19,.20);stroke-width:19}
+  .path-line{stroke:var(--red);stroke-width:11}
+  .path-dots{stroke:transparent;stroke-width:5}
+
+  .robot{
+    position:absolute;left:0;top:0;width:10%;height:10%;z-index:6;pointer-events:none;
+    transition:transform .34s cubic-bezier(.45,.05,.35,1);
+    will-change:transform;
+  }
+  .robot-inner{width:100%;height:100%;display:grid;place-items:center;transition:transform .18s ease}
+  .robot svg{width:96%;height:96%}
+  .robot .antenna-light{animation:blink .8s steps(2,start) infinite}
+  .robot.moving .robot-body{animation:bob .34s ease-in-out infinite alternate}
+  @keyframes bob{from{transform:translateY(0)}to{transform:translateY(-4%)}}
+  .thought{
+    position:absolute;z-index:7;pointer-events:none;opacity:0;transform:rotate(-2deg) translateY(4px);
+    transition:.2s ease;
+    background:var(--sheet);color:var(--ink);border:1.5px dashed var(--ink);border-radius:2px;
+    font-family:"IBM Plex Mono",monospace;font-weight:600;font-size:12px;
+    padding:3px 9px;white-space:nowrap;
+    box-shadow:2px 2px 0 rgba(28,25,19,.85);
+  }
+  .thought.show{opacity:1;transform:rotate(-2deg)}
+  .thought::after{
+    content:"";position:absolute;bottom:-6px;left:16px;width:8px;height:8px;
+    background:var(--sheet);border-right:1.5px dashed var(--ink);border-bottom:1.5px dashed var(--ink);
+    transform:rotate(45deg);
+  }
+
+  /* the one stamped verdict */
+  .stamp{
+    position:absolute;right:5%;top:7%;z-index:8;pointer-events:none;
+    font-family:"Barlow Condensed",sans-serif;font-weight:700;text-transform:uppercase;
+    font-size:clamp(28px,6vw,54px);letter-spacing:.14em;line-height:1;
+    color:var(--red);border:4px double var(--red);border-radius:4px;
+    padding:.1em .38em .04em;background:rgba(251,246,233,.55);
+    opacity:0;transform:rotate(-9deg) scale(1.7);
+  }
+  .stamp.show{animation:stampIn .32s cubic-bezier(.2,1.4,.4,1) forwards}
+  @keyframes stampIn{
+    from{opacity:0;transform:rotate(-9deg) scale(1.7)}
+    60%{opacity:1}
+    to{opacity:.92;transform:rotate(-9deg) scale(1)}
+  }
+
+  .legend{display:flex;flex-wrap:wrap;gap:8px 16px;margin-top:14px;font-size:13.5px;color:var(--muted)}
+  .legend span{display:inline-flex;align-items:center;gap:7px;min-height:24px}
+  .sw{width:19px;height:19px;border-radius:2px;flex:0 0 19px;border:1.5px solid var(--ink)}
+  .sw.empty{background:var(--sq-dark)}
+  .sw.slow{background:repeating-linear-gradient(-45deg,transparent 0 4px,rgba(82,86,47,.45) 4px 6px),var(--slow)}
+  .sw.wall{background:repeating-linear-gradient(45deg,transparent 0 4px,rgba(243,234,216,.35) 4px 6px),var(--wall)}
+  .sw.visited{background:var(--olive-wash)}
+  .sw.frontier{background:var(--sheet);border:2.5px dashed var(--red);border-radius:50%;width:15px;height:15px;flex-basis:15px}
+  .sw.path{background:var(--red)}
+
+  /* ---------- controls: dispatch form ---------- */
+  .controls{padding:18px;display:flex;flex-direction:column;gap:18px}
+  .group label,.group .group-title{
+    display:block;font-family:"IBM Plex Mono",monospace;font-weight:600;font-size:12px;
+    letter-spacing:.14em;text-transform:uppercase;color:var(--ink);
+    margin-bottom:10px;padding-bottom:6px;border-bottom:1.5px dashed var(--line);
+  }
+  .group .hint{font-size:13px;color:var(--muted);margin-top:8px;line-height:1.55}
+  .seg{display:grid;gap:7px}
+  .seg.cols-2{grid-template-columns:1fr 1fr}
+  .seg.cols-3{grid-template-columns:repeat(3,1fr)}
+  .seg.cols-4{grid-template-columns:repeat(4,1fr)}
+  .seg button{
+    min-height:46px;border-radius:3px;border:2px solid var(--ink);
+    background:var(--sheet2);color:var(--ink);font-size:15px;font-weight:600;
+    padding:7px 6px;line-height:1.25;
+    display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;
+  }
+  .seg button small{font-size:11px;color:var(--muted);font-weight:500;font-family:"IBM Plex Mono",monospace;direction:ltr}
+  .seg button:hover:not(:disabled){transform:translate(-1px,-1px);box-shadow:3px 3px 0 var(--ink)}
+  .seg button[aria-pressed="true"]{background:var(--ink);color:var(--sheet)}
+  .seg button[aria-pressed="true"] small{color:var(--khaki)}
+  #algoSeg button[aria-pressed="true"]{background:var(--red);border-color:var(--ink)}
+  #algoSeg button[aria-pressed="true"] small{color:#f3d9c8}
+  .seg button:disabled{opacity:.45;cursor:not-allowed}
+  .tools{display:grid;grid-template-columns:repeat(5,1fr);gap:7px}
+  .tools button{
+    min-height:52px;border-radius:3px;border:2px solid var(--ink);background:var(--sheet2);
+    color:var(--ink);font-size:13px;font-weight:600;padding:5px 2px;line-height:1.2;
+    display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;
+  }
+  .tools button .ic{font-family:"IBM Plex Mono",monospace;font-size:17px;font-weight:600;line-height:1}
+  .tools button:hover:not(:disabled){transform:translate(-1px,-1px);box-shadow:3px 3px 0 var(--ink)}
+  .tools button[aria-pressed="true"]{background:var(--olive);color:var(--sheet)}
+  .tools button:disabled{opacity:.45;cursor:not-allowed}
+
+  .run-row{display:flex;gap:10px}
+  .btn-run{
+    flex:1;min-height:58px;border:2px solid var(--ink);border-radius:3px;
+    background:var(--red);color:var(--sheet);
+    font-family:"Barlow Condensed",sans-serif;font-size:24px;font-weight:700;
+    letter-spacing:.08em;text-transform:uppercase;
+    box-shadow:4px 4px 0 var(--ink);
+    display:flex;align-items:center;justify-content:center;gap:10px;
+  }
+  .btn-run:hover:not(:disabled){transform:translate(-1px,-1px);box-shadow:5px 5px 0 var(--ink)}
+  .btn-run:active:not(:disabled){transform:translate(3px,3px);box-shadow:1px 1px 0 var(--ink)}
+  .btn-run:disabled{opacity:.5;cursor:not-allowed;box-shadow:none}
+  .btn-ghost{
+    min-height:58px;padding:0 18px;border-radius:3px;border:2px solid var(--ink);
+    background:var(--sheet2);color:var(--ink);font-size:15px;font-weight:600;
+  }
+  .btn-ghost:hover{transform:translate(-1px,-1px);box-shadow:3px 3px 0 var(--ink)}
+  .btn-ghost[hidden]{display:none}
+
+  /* ---------- stats: manifest figures ---------- */
+  .stats{padding:18px}
+  .stats h2,.explain h2{
+    font-family:"Barlow Condensed",sans-serif;font-weight:700;text-transform:uppercase;
+    letter-spacing:.05em;font-size:24px;margin:0 0 14px;
+    padding-bottom:7px;border-bottom:1.5px dashed var(--line);
+  }
+  .stat-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
+  .stat{background:var(--sheet2);border:1.5px dashed var(--muted);border-radius:2px;padding:12px 8px;text-align:center}
+  .stat .num{font-family:"IBM Plex Mono",monospace;font-size:clamp(22px,4vw,30px);font-weight:600;line-height:1.1;direction:ltr}
+  .stat .lbl{font-family:"IBM Plex Mono",monospace;font-size:10.5px;letter-spacing:.1em;text-transform:uppercase;color:var(--muted);margin-top:5px}
+  .stat.highlight .num{color:var(--red)}
+
+  table.compare{width:100%;border-collapse:collapse;font-size:15px}
+  table.compare th,table.compare td{padding:9px 8px;text-align:center;border-bottom:1.5px dashed var(--line)}
+  table.compare th{font-family:"IBM Plex Mono",monospace;font-size:14px;border-bottom:4px double var(--ink)}
+  table.compare td:first-child{text-align:start;color:var(--muted);font-weight:600;font-size:13.5px}
+  table.compare td.num{font-family:"IBM Plex Mono",monospace;font-weight:600;font-size:17px;direction:ltr}
+  .bar-row{display:grid;grid-template-columns:52px 1fr 44px;align-items:center;gap:10px;margin-top:12px;font-size:13px}
+  .bar-row .name{font-family:"IBM Plex Mono",monospace;font-weight:600;direction:ltr;text-align:end}
+  .bar-row .val{font-family:"IBM Plex Mono",monospace;font-weight:600;direction:ltr}
+  .bar-track{height:15px;background:var(--sheet2);border:1.5px solid var(--ink);overflow:hidden}
+  .bar-fill{height:100%;width:0;transition:width .8s cubic-bezier(.3,.8,.3,1)}
+  .bar-fill.ucs{background:var(--khaki)}
+  .bar-fill.astar{background:var(--red)}
+  .verdict{
+    margin-top:16px;background:var(--sheet2);
+    border:2px dashed var(--red);border-radius:2px;transform:rotate(-.4deg);
+    padding:11px 14px;font-size:14.5px;line-height:1.65;font-weight:600;
+  }
+  .verdict[hidden]{display:none}
+
+  .side-stack{display:flex;flex-direction:column;gap:24px}
+
+  /* ---------- explain: ruled notes, not nested cards ---------- */
+  .explain{margin-top:24px;padding:20px}
+  .explain-grid{display:grid;grid-template-columns:1fr 1fr 1fr;gap:0}
+  .explain .box{padding:2px 18px}
+  .explain .box + .box{border-inline-start:1.5px dashed var(--line)}
+  .explain .box:first-child{padding-inline-start:2px}
+  .explain .box:last-child{padding-inline-end:2px}
+  @media (max-width:900px){
+    .explain-grid{grid-template-columns:1fr}
+    .explain .box{padding:14px 2px}
+    .explain .box + .box{border-inline-start:0;border-top:1.5px dashed var(--line)}
+    .explain .box:first-child{padding-top:2px}
+  }
+  .explain .box h3{margin:0 0 9px;font-size:16.5px}
+  .explain .box h3 .mono{color:var(--red)}
+  .explain .box p{margin:0;font-size:14.5px;line-height:1.7;color:#453d2e}
+  .explain .formula{
+    font-family:"IBM Plex Mono",monospace;direction:ltr;text-align:center;font-weight:600;
+    font-size:15.5px;background:var(--sheet2);border:1.5px dashed var(--muted);border-radius:2px;
+    padding:8px;margin-bottom:11px;color:var(--ink);
+  }
+  footer.note{
+    text-align:center;color:var(--muted);font-size:13.5px;margin-top:26px;line-height:1.7;
+  }
+  @media (max-width:560px){
+    body{
+      background-image:
+        linear-gradient(90deg, transparent 0 16px, rgba(183,55,42,.32) 16px 18px, transparent 18px),
+        linear-gradient(rgba(28,25,19,.055) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(28,25,19,.055) 1px, transparent 1px);
+    }
+    .wrap{padding:14px 12px 36px 30px}
+    .board-card{padding:12px}
+    .board-frame{padding:24px 8px 8px 24px}
+    .coord-top{left:24px;right:8px}
+    .coord-side{top:24px;bottom:8px;left:5px}
+    .controls,.stats{padding:15px}
+    .tools button{font-size:12px}
+    .seg.cols-4 button{font-size:13.5px}
+    .live-readout{font-size:11px;padding:6px 8px;margin-inline-start:0}
+    .chips{margin-inline-start:0}
+    .card{box-shadow:4px 4px 0 rgba(28,25,19,.88)}
+  }
+  @media (prefers-reduced-motion:reduce){
+    .robot{transition:none}
+    .status.thinking .lamp,.robot .antenna-light,.robot.moving .robot-body,
+    .cell.goal-reached .goal-parcel{animation:none}
+    .stamp.show{animation:none;opacity:.92;transform:rotate(-9deg)}
+    .bar-fill{transition:none}
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <header class="top">
+    <div class="brand">
+      <div class="bot-badge" aria-hidden="true">
+        <svg viewBox="0 0 100 100"><g id="badgeBot"></g></svg>
+      </div>
+      <div>
+        <h1><span class="latin">RoboDliver</span></h1>
+        <div class="subtitle">The delivery robot finds the cheapest route on a 10×10 grid — then drives it in front of you</div>
+      </div>
+    </div>
+    <div class="chips">
+      <span class="chip"><span class="dot"></span><b>AIE111</b> Artificial Intelligence Project</span>
+      <span class="chip">Team <b class="mono">The Wolves</b></span>
+    </div>
+  </header>
+
+  <div class="layout">
+    <!-- ===== board ===== -->
+    <section class="card board-card" aria-label="Robot grid">
+      <div class="board-head">
+        <div class="status" id="statusBox">
+          <span class="lamp" aria-hidden="true"></span>
+          <span id="statusText">Ready — pick an algorithm and press “Run Search”</span>
+        </div>
+        <div class="live-readout" id="liveReadout" aria-live="polite">expanded <b>0</b></div>
+      </div>
+
+      <div class="manifest-strip" aria-hidden="true"><span>Route sheet <b>No. 001</b></span><span>10 &times; 10 grid &middot; S &rarr; G</span></div>
+      <div class="board-frame">
+        <div class="coord-top" id="coordTop" aria-hidden="true"></div>
+        <div class="coord-side" id="coordSide" aria-hidden="true"></div>
+        <div class="board" id="board">
+          <div class="cells" id="cells"></div>
+          <svg class="path-svg" viewBox="0 0 1000 1000" preserveAspectRatio="none" aria-hidden="true">
+            <polyline class="path-under" id="pathUnder" points=""/>
+            <polyline class="path-line" id="pathLine" points=""/>
+            <polyline class="path-dots" id="pathDots" points=""/>
+          </svg>
+          <div class="thought mono" id="thought" dir="ltr">f = g + h</div>
+          <div class="stamp" id="stamp" aria-hidden="true"></div>
+          <div class="robot" id="robot" aria-hidden="true">
+            <div class="robot-inner" id="robotInner">
+              <svg viewBox="0 0 100 100"><g class="robot-body" id="robotBody"></g></svg>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="legend" aria-label="Color legend">
+        <span><i class="sw empty"></i> Empty — cost <b class="mono">1</b></span>
+        <span><i class="sw slow"></i> Slow <b class="mono">~</b> — cost <b class="mono">3</b></span>
+        <span><i class="sw wall"></i> Wall <b class="mono">#</b> — blocked</span>
+        <span><i class="sw visited"></i> Visited by the algorithm</span>
+        <span><i class="sw frontier"></i> Waiting in the <span class="mono">frontier</span></span>
+        <span><i class="sw path"></i> Optimal path</span>
+      </div>
+    </section>
+
+    <!-- ===== side ===== -->
+    <div class="side-stack">
+      <section class="card controls" aria-label="Controls">
+        <div class="group">
+          <span class="group-title" id="mapTitle">Map</span>
+          <div class="seg cols-4" role="group" aria-labelledby="mapTitle" id="mapSeg">
+            <button type="button" data-map="open" aria-pressed="false">Open<small>empty grid</small></button>
+            <button type="button" data-map="walls" aria-pressed="true">Walls<small>wall maze</small></button>
+            <button type="button" data-map="slow" aria-pressed="false">Slow<small>slow zone</small></button>
+            <button type="button" data-map="blocked" aria-pressed="false">Blocked<small>goal enclosed</small></button>
+          </div>
+        </div>
+
+        <div class="group">
+          <span class="group-title" id="algoTitle">Algorithm</span>
+          <div class="seg cols-3" role="group" aria-labelledby="algoTitle" id="algoSeg">
+            <button type="button" data-algo="ucs" aria-pressed="false"><span class="mono" dir="ltr">UCS</span><small>priority = g</small></button>
+            <button type="button" data-algo="astar" aria-pressed="true"><span class="mono" dir="ltr">A*</span><small>f = g + h</small></button>
+            <button type="button" data-algo="compare" aria-pressed="false">Compare<small>UCS vs A*</small></button>
+          </div>
+          <p class="hint" id="algoHint"></p>
+        </div>
+
+        <div class="group">
+          <span class="group-title" id="toolTitle">Edit the grid yourself</span>
+          <div class="tools" role="group" aria-labelledby="toolTitle" id="toolSeg">
+            <button type="button" data-tool="wall" aria-pressed="true"><span class="ic">#</span>Wall</button>
+            <button type="button" data-tool="slow" aria-pressed="false"><span class="ic">~</span>Slow</button>
+            <button type="button" data-tool="erase" aria-pressed="false"><span class="ic">⌫</span>Erase</button>
+            <button type="button" data-tool="start" aria-pressed="false"><span class="ic">S</span>Start</button>
+            <button type="button" data-tool="goal" aria-pressed="false"><span class="ic">G</span>Goal</button>
+          </div>
+          <p class="hint">Click any cell in the grid — or drag with the mouse to paint. Click the same cell again to remove a wall or slow cell.</p>
+        </div>
+
+        <div class="group">
+          <span class="group-title" id="speedTitle">Animation speed</span>
+          <div class="seg cols-3" role="group" aria-labelledby="speedTitle" id="speedSeg">
+            <button type="button" data-speed="0.55" aria-pressed="false">Slow<small>0.5×</small></button>
+            <button type="button" data-speed="1" aria-pressed="true">Normal<small>1×</small></button>
+            <button type="button" data-speed="2" aria-pressed="false">Fast<small>2×</small></button>
+          </div>
+        </div>
+
+        <div class="run-row">
+          <button type="button" class="btn-run" id="runBtn">
+            <svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4.5v15l13-7.5z" fill="currentColor"/></svg>
+            Run Search
+          </button>
+          <button type="button" class="btn-ghost" id="pauseBtn" hidden>Pause</button>
+          <button type="button" class="btn-ghost" id="cancelBtn" hidden>Cancel</button>
+        </div>
+      </section>
+
+      <section class="card stats" aria-label="Result">
+        <h2 id="statsTitle">Result</h2>
+
+        <div id="singleStats">
+          <div class="stat-grid">
+            <div class="stat highlight"><div class="num" id="stCost">—</div><div class="lbl">Path cost</div></div>
+            <div class="stat"><div class="num" id="stSteps">—</div><div class="lbl">Steps</div></div>
+            <div class="stat"><div class="num" id="stExpanded">—</div><div class="lbl">Cells expanded</div></div>
+          </div>
+        </div>
+
+        <div id="compareStats" hidden>
+          <table class="compare">
+            <thead><tr><th></th><th>UCS</th><th>A*</th></tr></thead>
+            <tbody>
+              <tr><td>Path cost</td><td class="num" id="cmpUcsCost">—</td><td class="num" id="cmpAstarCost">—</td></tr>
+              <tr><td>Steps</td><td class="num" id="cmpUcsSteps">—</td><td class="num" id="cmpAstarSteps">—</td></tr>
+              <tr><td>Cells expanded</td><td class="num" id="cmpUcsExp">—</td><td class="num" id="cmpAstarExp">—</td></tr>
+            </tbody>
+          </table>
+          <div class="bar-row"><span class="name">UCS</span>
+            <div class="bar-track"><div class="bar-fill ucs" id="barUcs"></div></div>
+            <span class="val" id="barUcsVal">—</span></div>
+          <div class="bar-row"><span class="name">A*</span>
+            <div class="bar-track"><div class="bar-fill astar" id="barAstar"></div></div>
+            <span class="val" id="barAstarVal">—</span></div>
+          <div class="verdict" id="verdict" hidden></div>
+        </div>
+      </section>
+    </div>
+  </div>
+
+  <section class="card explain" aria-label="How the algorithms work">
+    <h2>How does the robot choose its route?</h2>
+    <div class="explain-grid">
+      <div class="box">
+        <h3><span class="mono" dir="ltr">UCS</span> — Uniform Cost Search</h3>
+        <div class="formula">priority = g</div>
+        <p>It always expands the cheapest cell reached from the start so far, without looking at the goal at all. It is guaranteed to find the cheapest route, but it tries many cells in every direction.</p>
+      </div>
+      <div class="box">
+        <h3><span class="mono" dir="ltr">A*</span> — Goal-directed search</h3>
+        <div class="formula">f = g + h &nbsp;·&nbsp; h = Manhattan</div>
+        <p>The same idea as UCS, but it adds an estimate <span class="mono">h</span> of the remaining distance to the goal (row difference + column difference). On ties it picks the smaller <span class="mono">h</span>. Same optimal cost — with far fewer cells.</p>
+      </div>
+      <div class="box">
+        <h3>Grid rules</h3>
+        <div class="formula">. = 1 &nbsp;·&nbsp; ~ = 3 &nbsp;·&nbsp; # = blocked</div>
+        <p>Movement is in 4 directions only (right, down, left, up). An empty cell costs 1, a slow cell <span class="mono">~</span> costs 3, and a wall <span class="mono">#</span> is completely blocked. The small number on a visited cell is <span class="mono">g</span> — the cost of reaching it.</p>
+      </div>
+    </div>
+  </section>
+
+  <footer class="note">
+    This is the web showcase version — the same maps and algorithms as the original project, with the Python/Tkinter version unchanged for submission.
+  </footer>
+</div>
+
+<script>
+(function(){
+  "use strict";
+  var SIZE = 10;
+  var MAPS = {
+    open: [
+      "S.........",
+      "..........","..........","..........","..........",
+      "..........","..........","..........","..........",
+      ".........G"
+    ],
+    walls: [
+      "S.#.......",
+      ".#.##.....",
+      "...#......",
+      "##..#.....",
+      "...#.#....",
+      "..#..#....",
+      "......#...",
+      "......#...",
+      "..........",
+      "##.#...#.G"
+    ],
+    slow: [
+      "S.........",
+      ".....~~~~.",
+      ".....~~~~.",
+      ".....~~~~.",
+      "..........",
+      "..........",
+      ".......G..",
+      "..........",
+      "..........",
+      ".........."
+    ],
+    blocked: [
+      "S.........",
+      "..........",
+      "..........",
+      "..........",
+      ".....#....",
+      "....#G#...",
+      ".....#....",
+      "..........",
+      "..........",
+      ".........."
+    ]
+  };
+  var ALGO_HINTS = {
+    ucs: "UCS expands the cheapest cell from the start (lowest g) — guaranteed optimal, but it tries a lot of cells.",
+    astar: "A* expands the lowest f = g + h, where h is the Manhattan distance to the goal — same optimal route, reached faster.",
+    compare: "We run UCS first, then A* on the same map, and compare the cost and how many cells each one expanded."
+  };
+
+  /* ---------- robot artwork (hand-drawn SVG) ---------- */
+  function robotSVG(){
+    return '' +
+    '<line x1="50" y1="8" x2="50" y2="22" stroke="#6b6a58" stroke-width="4" stroke-linecap="round"/>' +
+    '<circle class="antenna-light" cx="50" cy="8" r="6" fill="#b7372a" stroke="#7c241a" stroke-width="2"/>' +
+    '<rect x="72" y="30" width="20" height="26" rx="4" fill="#b99b5f" stroke="#6e5626" stroke-width="2.5"/>' +
+    '<line x1="72" y1="39" x2="92" y2="39" stroke="#6e5626" stroke-width="2.5"/>' +
+    '<line x1="82" y1="30" x2="82" y2="56" stroke="#6e5626" stroke-width="2.5"/>' +
+    '<rect x="14" y="38" width="10" height="18" rx="5" fill="#6b6a58"/>' +
+    '<rect x="24" y="20" width="52" height="44" rx="14" fill="#fbf6e9" stroke="#1c1913" stroke-width="3.5"/>' +
+    '<rect x="31" y="28" width="38" height="24" rx="10" fill="#1c1913"/>' +
+    '<circle cx="43" cy="40" r="4.6" fill="#f2d492"/>' +
+    '<circle cx="57" cy="40" r="4.6" fill="#f2d492"/>' +
+    '<path d="M44 48 Q50 52 56 48" stroke="#f2d492" stroke-width="2.6" fill="none" stroke-linecap="round"/>' +
+    '<circle cx="35" cy="57" r="3.4" fill="#d98a6a" opacity=".85"/>' +
+    '<circle cx="65" cy="57" r="3.4" fill="#d98a6a" opacity=".85"/>' +
+    '<rect x="32" y="64" width="36" height="16" rx="7" fill="#767a4c" stroke="#52562f" stroke-width="3"/>' +
+    '<circle cx="50" cy="72" r="4.4" fill="#b7372a" stroke="#7c241a" stroke-width="2"/>' +
+    '<circle cx="36" cy="86" r="9" fill="#1c1913" stroke="#1c1913" stroke-width="3"/>' +
+    '<circle cx="64" cy="86" r="9" fill="#1c1913" stroke="#1c1913" stroke-width="3"/>' +
+    '<circle cx="36" cy="86" r="3.4" fill="#d8cdb2"/>' +
+    '<circle cx="64" cy="86" r="3.4" fill="#d8cdb2"/>';
+  }
+  function parcelSVG(){
+    return '<svg class="goal-parcel" viewBox="0 0 100 100" aria-hidden="true">' +
+      '<path d="M50 12 L86 30 V68 L50 88 L14 68 V30 Z" fill="#c8a86a" stroke="#6e5626" stroke-width="4" stroke-linejoin="round"/>' +
+      '<path d="M14 30 L50 48 L86 30" fill="none" stroke="#6e5626" stroke-width="4" stroke-linejoin="round"/>' +
+      '<path d="M50 48 V88" stroke="#6e5626" stroke-width="4"/>' +
+      '<path d="M32 21 L68 39" stroke="#e6d3a3" stroke-width="7"/>' +
+      '<rect x="38" y="58" width="24" height="15" rx="2" fill="#fbf6e9" stroke="#6e5626" stroke-width="2.5"/>' +
+      '<path d="M42 64 h16 M42 69 h10" stroke="#7c241a" stroke-width="2.4" stroke-linecap="round"/>' +
+      '</svg>';
+  }
+  document.getElementById("robotBody").innerHTML = robotSVG();
+  document.getElementById("badgeBot").innerHTML = robotSVG();
+
+  /* ---------- state ---------- */
+  var grid = [], start = {r:0,c:0}, goal = {r:9,c:9};
+  var tool = "wall", algoMode = "astar", speed = 1;
+  var running = false, paused = false, runToken = 0;
+  var reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+  var cellsEl = document.getElementById("cells");
+  var boardEl = document.getElementById("board");
+  var robotEl = document.getElementById("robot");
+  var robotInner = document.getElementById("robotInner");
+  var thoughtEl = document.getElementById("thought");
+  var stampEl = document.getElementById("stamp");
+  var statusBox = document.getElementById("statusBox");
+  var statusText = document.getElementById("statusText");
+  var liveReadout = document.getElementById("liveReadout");
+  var cellEls = [];
+
+  /* coordinates */
+  (function(){
+    var top = document.getElementById("coordTop"), side = document.getElementById("coordSide"), i, s;
+    for(i=0;i<SIZE;i++){ s=document.createElement("span"); s.textContent=i; top.appendChild(s); }
+    for(i=0;i<SIZE;i++){ s=document.createElement("span"); s.textContent=i; side.appendChild(s); }
+  })();
+
+  /* build cells once */
+  (function(){
+    for(var r=0;r<SIZE;r++){
+      cellEls.push([]);
+      for(var c=0;c<SIZE;c++){
+        var b = document.createElement("button");
+        b.type = "button";
+        b.className = "cell" + (((r+c)%2===1) ? " dark" : "");
+        b.dataset.r = r; b.dataset.c = c;
+        b.innerHTML = '<span class="terrain"></span><span class="g-label"></span><span class="marker"></span><span class="tag"></span>';
+        cellsEl.appendChild(b);
+        cellEls[r].push(b);
+      }
+    }
+  })();
+
+  function key(r,c){ return r*SIZE+c; }
+  function isStart(r,c){ return r===start.r && c===start.c; }
+  function isGoal(r,c){ return r===goal.r && c===goal.c; }
+
+  function renderCell(r,c){
+    var el = cellEls[r][c], ch = grid[r][c];
+    el.classList.toggle("wall", ch==="#");
+    el.classList.toggle("slow", ch==="~");
+    el.querySelector(".terrain").textContent = (ch==="~") ? "~" : "";
+    var marker = el.querySelector(".marker"), tag = el.querySelector(".tag");
+    if(isGoal(r,c)){
+      marker.innerHTML = parcelSVG();
+      tag.textContent = "G"; tag.className = "tag g";
+      el.setAttribute("aria-label","Goal, row "+r+", column "+c);
+    } else if(isStart(r,c)){
+      marker.innerHTML = '<span class="start-ring"></span>';
+      tag.textContent = "S"; tag.className = "tag s";
+      el.setAttribute("aria-label","Start, row "+r+", column "+c);
+    } else {
+      marker.innerHTML = ""; tag.textContent = ""; tag.className = "tag";
+      var what = ch==="#" ? "Wall" : (ch==="~" ? "Slow cell, cost 3" : "Empty cell, cost 1");
+      el.setAttribute("aria-label", what+", row "+r+", column "+c);
+    }
+  }
+  function renderAll(){
+    for(var r=0;r<SIZE;r++) for(var c=0;c<SIZE;c++) renderCell(r,c);
+  }
+
+  function setRobot(r,c,dir){
+    robotEl.style.transform = "translate(" + (c*100) + "%, " + (r*100) + "%)";
+    var flip = (dir === "L") ? -1 : 1;
+    var tilt = (dir === "U") ? -6 : (dir === "D" ? 6 : 0);
+    robotInner.style.transform = "scaleX(" + flip + ") rotate(" + tilt + "deg)";
+    /* thought bubble follows the robot, clamped inside the board */
+    var left = Math.min(Math.max(c*10 - 2, 1), 74);
+    var top = Math.max(r*10 - 9.5, 1);
+    thoughtEl.style.left = left + "%";
+    thoughtEl.style.top = top + "%";
+  }
+
+  function setStatus(text, mode){
+    statusText.textContent = text;
+    statusBox.className = "status" + (mode ? " " + mode : "");
+  }
+  function setReadout(html){ liveReadout.innerHTML = html; }
+  function showStamp(text){
+    stampEl.textContent = text;
+    stampEl.classList.remove("show");
+    void stampEl.getBoundingClientRect();
+    stampEl.classList.add("show");
+  }
+
+  function clearRunVisuals(){
+    for(var r=0;r<SIZE;r++) for(var c=0;c<SIZE;c++){
+      var el = cellEls[r][c];
+      el.classList.remove("visited","frontier","current","on-path","traveled","goal-reached");
+      el.querySelector(".g-label").textContent = "";
+    }
+    ["pathUnder","pathLine","pathDots"].forEach(function(id){
+      var p = document.getElementById(id);
+      p.setAttribute("points","");
+      p.style.transition = "none";
+      p.style.strokeDasharray = "";
+      p.style.strokeDashoffset = "";
+    });
+    thoughtEl.classList.remove("show");
+    stampEl.classList.remove("show");
+    robotEl.classList.remove("moving");
+  }
+
+  function resetStats(){
+    ["stCost","stSteps","stExpanded","cmpUcsCost","cmpUcsSteps","cmpUcsExp",
+     "cmpAstarCost","cmpAstarSteps","cmpAstarExp","barUcsVal","barAstarVal"]
+     .forEach(function(id){ document.getElementById(id).textContent = "—"; });
+    document.getElementById("barUcs").style.width = "0";
+    document.getElementById("barAstar").style.width = "0";
+    document.getElementById("verdict").hidden = true;
+    setReadout("expanded <b>0</b>");
+  }
+
+  function loadMap(name){
+    var rows = MAPS[name];
+    grid = [];
+    for(var r=0;r<SIZE;r++){
+      grid.push([]);
+      for(var c=0;c<SIZE;c++){
+        var ch = rows[r][c];
+        if(ch==="S"){ start={r:r,c:c}; ch="."; }
+        if(ch==="G"){ goal={r:r,c:c}; ch="."; }
+        grid[r].push(ch);
+      }
+    }
+    clearRunVisuals();
+    renderAll();
+    setRobot(start.r, start.c, "R");
+    resetStats();
+    setStatus("Ready — pick an algorithm and press “Run Search”");
+  }
+
+  /* ---------- search: same rules as the Python project ----------
+     4 directions (right, down, left, up); empty=1, slow ~=3, wall # blocked.
+     UCS priority = g.  A* priority f = g + Manhattan h, tie-break smaller h.
+     Best-cost + parent tracking; expanded count excludes the goal pop.   */
+  function search(algo){
+    var DIRS = [[0,1],[1,0],[0,-1],[-1,0]];
+    function h(r,c){ return Math.abs(r-goal.r) + Math.abs(c-goal.c); }
+    var open = [];           /* entries: {pri, h, r, c, g} in insertion order */
+    var best = {}, parent = {};
+    best[key(start.r,start.c)] = 0;
+    parent[key(start.r,start.c)] = null;
+    function push(r,c,g){
+      var hh = (algo==="astar") ? h(r,c) : 0;
+      open.push({pri:(algo==="astar" ? g+hh : g), h:hh, r:r, c:c, g:g});
+    }
+    push(start.r, start.c, 0);
+    var events = [];         /* one per expansion, for the animation */
+    var expandedSet = {};
+    while(open.length){
+      var bi = 0;
+      for(var i=1;i<open.length;i++){
+        var a = open[i], b = open[bi];
+        if(a.pri < b.pri || (algo==="astar" && a.pri===b.pri && a.h < b.h)) bi = i;
+      }
+      var cur = open.splice(bi,1)[0];
+      if(cur.g > best[key(cur.r,cur.c)]) continue;      /* stale entry */
+      if(cur.r===goal.r && cur.c===goal.c){
+        var path = [], k = key(cur.r,cur.c);
+        while(k !== null && k !== undefined){
+          path.push({r:Math.floor(k/SIZE), c:k%SIZE});
+          k = parent[k];
+        }
+        path.reverse();
+        return {solved:true, cost:cur.g, steps:path.length-1,
+                expanded:events.length, path:path, events:events};
+      }
+      expandedSet[key(cur.r,cur.c)] = true;
+      for(var d=0;d<4;d++){
+        var nr = cur.r + DIRS[d][0], nc = cur.c + DIRS[d][1];
+        if(nr<0||nr>=SIZE||nc<0||nc>=SIZE) continue;
+        var ch = grid[nr][nc];
+        if(ch==="#") continue;
+        var ng = cur.g + (ch==="~" ? 3 : 1);
+        var nk = key(nr,nc);
+        if(best[nk]===undefined || ng < best[nk]){
+          best[nk] = ng;
+          parent[nk] = key(cur.r,cur.c);
+          push(nr,nc,ng);
+        }
+      }
+      var frontier = [], seen = {};
+      open.forEach(function(e){
+        var ek = key(e.r,e.c);
+        if(seen[ek] || expandedSet[ek]) return;
+        if(e.g > best[ek]) return;
+        seen[ek] = true;
+        frontier.push({r:e.r,c:e.c});
+      });
+      events.push({r:cur.r, c:cur.c, g:cur.g,
+                   f:(algo==="astar" ? cur.g + h(cur.r,cur.c) : cur.g),
+                   frontier:frontier});
+    }
+    return {solved:false, cost:null, steps:null,
+            expanded:events.length, path:[], events:events};
+  }
+
+  /* ---------- animation helpers ---------- */
+  function wait(ms, token){
+    if(reducedMotion) ms = Math.min(ms, 12);
+    return new Promise(function(resolve, reject){
+      var elapsed = 0, step = 40;
+      (function tick(){
+        if(token !== runToken){ reject(new Error("cancelled")); return; }
+        if(!paused) elapsed += step;
+        if(elapsed >= ms){ resolve(); return; }
+        setTimeout(tick, step);
+      })();
+    });
+  }
+
+  function markFrontier(list){
+    for(var r=0;r<SIZE;r++) for(var c=0;c<SIZE;c++)
+      cellEls[r][c].classList.remove("frontier");
+    list.forEach(function(p){
+      if(!isGoal(p.r,p.c)) cellEls[p.r][p.c].classList.add("frontier");
+    });
+  }
+
+  function drawPath(path, token){
+    var pts = path.map(function(p,i){
+      var jx = (i===0 || i===path.length-1) ? 0 : Math.round(Math.sin(i*2.7)*7);
+      var jy = (i===0 || i===path.length-1) ? 0 : Math.round(Math.cos(i*3.1)*7);
+      return (p.c*100+50+jx) + "," + (p.r*100+50+jy);
+    }).join(" ");
+    var under = document.getElementById("pathUnder");
+    var line = document.getElementById("pathLine");
+    var dots = document.getElementById("pathDots");
+    [under,line,dots].forEach(function(p){ p.setAttribute("points", pts); });
+    var len = line.getTotalLength();
+    [under,line].forEach(function(p){
+      p.style.transition = "none";
+      p.style.strokeDasharray = len;
+      p.style.strokeDashoffset = len;
+    });
+    dots.style.opacity = "0";
+    void line.getBoundingClientRect();
+    var dur = reducedMotion ? 0.05 : 0.85/speed;
+    [under,line].forEach(function(p){
+      p.style.transition = "stroke-dashoffset " + dur + "s ease";
+      p.style.strokeDashoffset = "0";
+    });
+    dots.style.transition = "opacity .4s ease " + (dur*0.7) + "s";
+    dots.style.opacity = "1";
+    path.forEach(function(p){ cellEls[p.r][p.c].classList.add("on-path"); });
+    return wait(dur*1000 + 120, token).then(function(){
+      [under,line].forEach(function(p){
+        p.style.transition = "none";
+        p.style.strokeDasharray = "30 16";
+        p.style.strokeDashoffset = "0";
+      });
+    });
+  }
+
+  function fillSingle(res){
+    document.getElementById("stCost").textContent = res.solved ? res.cost : "—";
+    document.getElementById("stSteps").textContent = res.solved ? res.steps : "—";
+    document.getElementById("stExpanded").textContent = res.expanded;
+  }
+  function fillCompare(algo, res){
+    var p = (algo==="ucs") ? "cmpUcs" : "cmpAstar";
+    document.getElementById(p+"Cost").textContent = res.solved ? res.cost : "—";
+    document.getElementById(p+"Steps").textContent = res.solved ? res.steps : "—";
+    document.getElementById(p+"Exp").textContent = res.expanded;
+    document.getElementById(algo==="ucs" ? "barUcsVal" : "barAstarVal").textContent = res.expanded;
+  }
+  function finishCompare(results){
+    var u = results.ucs, a = results.astar;
+    var max = Math.max(u.expanded, a.expanded, 1);
+    document.getElementById("barUcs").style.width = (u.expanded/max*100) + "%";
+    document.getElementById("barAstar").style.width = (a.expanded/max*100) + "%";
+    var v = document.getElementById("verdict");
+    if(u.solved && a.solved){
+      var diff = u.expanded - a.expanded;
+      v.textContent = "Both reached the same optimal cost (" + a.cost + "), but A* expanded only " +
+        a.expanded + " cells versus " + u.expanded + " for UCS" +
+        (diff>0 ? " — saving " + diff + " cells because h guides it toward the goal." : ".");
+    } else {
+      v.textContent = "There is no route at all — both expanded everything they could reach (" +
+        u.expanded + " cells) and the goal is enclosed. This is the NO SOLUTION case.";
+    }
+    v.hidden = false;
+  }
+
+  var runBtn = document.getElementById("runBtn");
+  var pauseBtn = document.getElementById("pauseBtn");
+  var cancelBtn = document.getElementById("cancelBtn");
+
+  function setRunningUI(on){
+    runBtn.disabled = on;
+    pauseBtn.hidden = !on;
+    cancelBtn.hidden = !on;
+    pauseBtn.textContent = "Pause";
+    document.querySelectorAll("#mapSeg button, #algoSeg button, #toolSeg button")
+      .forEach(function(b){ b.disabled = on; });
+  }
+
+  async function animateSearch(algo, token){
+    var name = (algo==="ucs") ? "UCS" : "A*";
+    var res = search(algo);
+    clearRunVisuals();
+    setRobot(start.r, start.c, "R");
+    thoughtEl.textContent = (algo==="ucs") ? "priority = g" : "f = g + h";
+    thoughtEl.classList.add("show");
+    setStatus(name + " is thinking… expanding cells one by one", "thinking");
+    var interval = 58 / speed;
+    var prevCurrent = null;
+    for(var i=0;i<res.events.length;i++){
+      var ev = res.events[i];
+      if(prevCurrent) prevCurrent.classList.remove("current");
+      var el = cellEls[ev.r][ev.c];
+      el.classList.add("visited","current");
+      el.querySelector(".g-label").textContent = ev.g;
+      prevCurrent = el;
+      markFrontier(ev.frontier);
+      setReadout(name + " · expanding (" + ev.r + "," + ev.c + ") · g=<b>" + ev.g + "</b>" +
+                 (algo==="astar" ? " · f=<b>" + ev.f + "</b>" : "") +
+                 " · expanded <b>" + (i+1) + "</b>");
+      if(algoMode !== "compare")
+        document.getElementById("stExpanded").textContent = i+1;
+      await wait(interval, token);
+    }
+    if(prevCurrent) prevCurrent.classList.remove("current");
+    markFrontier([]);
+    thoughtEl.classList.remove("show");
+    if(res.solved){
+      setStatus(name + " found the optimal route — cost " + res.cost + " in " + res.steps + " steps", "thinking");
+      await drawPath(res.path, token);
+    }
+    return res;
+  }
+
+  async function walkPath(path, token){
+    setStatus("The robot is driving the optimal route…", "thinking");
+    robotEl.classList.add("moving");
+    var stepMs = 340 / speed;
+    robotEl.style.transitionDuration = reducedMotion ? "0s" : (stepMs/1000) + "s";
+    cellEls[path[0].r][path[0].c].classList.add("traveled");
+    for(var i=1;i<path.length;i++){
+      var from = path[i-1], to = path[i];
+      var dir = to.c>from.c ? "R" : to.c<from.c ? "L" : to.r>from.r ? "D" : "U";
+      setRobot(to.r, to.c, dir);
+      cellEls[to.r][to.c].classList.add("traveled");
+      setReadout("step <b>" + i + "</b> / " + (path.length-1) +
+                 " · at (" + to.r + "," + to.c + ")");
+      await wait(stepMs, token);
+    }
+    robotEl.classList.remove("moving");
+    robotEl.style.transitionDuration = "";
+    cellEls[goal.r][goal.c].classList.add("goal-reached");
+  }
+
+  async function run(){
+    if(running) return;
+    running = true; paused = false;
+    var token = ++runToken;
+    setRunningUI(true);
+    resetStats();
+    var algos = (algoMode==="compare") ? ["ucs","astar"] : [algoMode];
+    var results = {};
+    try{
+      for(var i=0;i<algos.length;i++){
+        var algo = algos[i];
+        if(algoMode==="compare")
+          document.getElementById("statsTitle").textContent =
+            "Comparison — now running " + (algo==="ucs" ? "UCS" : "A*");
+        var res = await animateSearch(algo, token);
+        results[algo] = res;
+        if(algoMode==="compare") fillCompare(algo, res); else fillSingle(res);
+        if(i < algos.length-1) await wait(850/speed, token);
+      }
+      if(algoMode==="compare"){
+        document.getElementById("statsTitle").textContent = "Comparison — final result";
+        finishCompare(results);
+      }
+      var final = results[algos[algos.length-1]];
+      if(final.solved){
+        await walkPath(final.path, token);
+        setStatus("Delivered! The robot reached the goal — cost " + final.cost);
+        showStamp("Delivered");
+        setReadout("delivered · cost <b>" + final.cost + "</b> · steps <b>" + final.steps + "</b>");
+      } else {
+        setStatus("No solution — the goal is enclosed and no route reaches it (NO SOLUTION)", "bad");
+        showStamp("No solution");
+        setReadout("NO SOLUTION · expanded <b>" + final.expanded + "</b>");
+      }
+    }catch(e){
+      /* cancelled */
+    }finally{
+      if(token === runToken){
+        running = false; paused = false;
+        setRunningUI(false);
+      }
+    }
+  }
+
+  runBtn.addEventListener("click", run);
+  pauseBtn.addEventListener("click", function(){
+    paused = !paused;
+    pauseBtn.textContent = paused ? "Resume" : "Pause";
+    if(paused) setStatus("Paused — press “Resume” to continue", "thinking");
+  });
+  cancelBtn.addEventListener("click", function(){
+    runToken++;
+    running = false; paused = false;
+    setRunningUI(false);
+    clearRunVisuals();
+    setRobot(start.r, start.c, "R");
+    resetStats();
+    setStatus("Run cancelled — ready again");
+  });
+
+  /* ---------- segmented controls ---------- */
+  function wireSeg(id, attr, fn){
+    var seg = document.getElementById(id);
+    seg.addEventListener("click", function(e){
+      var btn = e.target.closest("button");
+      if(!btn || btn.disabled) return;
+      seg.querySelectorAll("button").forEach(function(b){
+        b.setAttribute("aria-pressed", b===btn ? "true" : "false");
+      });
+      fn(btn.dataset[attr]);
+    });
+  }
+  wireSeg("mapSeg","map",function(name){ loadMap(name); });
+  wireSeg("algoSeg","algo",function(name){
+    algoMode = name;
+    document.getElementById("algoHint").textContent = ALGO_HINTS[name];
+    document.getElementById("singleStats").hidden = (name==="compare");
+    document.getElementById("compareStats").hidden = (name!=="compare");
+    document.getElementById("statsTitle").textContent =
+      (name==="compare") ? "Comparison" : "Result — " + (name==="ucs" ? "UCS" : "A*");
+    clearRunVisuals();
+    setRobot(start.r, start.c, "R");
+    resetStats();
+    setStatus("Ready — pick an algorithm and press “Run Search”");
+  });
+  wireSeg("toolSeg","tool",function(name){ tool = name; });
+  wireSeg("speedSeg","speed",function(v){ speed = parseFloat(v); });
+  document.getElementById("algoHint").textContent = ALGO_HINTS.astar;
+  document.getElementById("statsTitle").textContent = "Result — A*";
+
+  /* ---------- editing the grid ---------- */
+  function applyTool(r,c){
+    if(running) return;
+    var changed = false;
+    if(tool==="start"){
+      if(isGoal(r,c) || isStart(r,c)) return;
+      start = {r:r,c:c}; grid[r][c] = "."; changed = true;
+    } else if(tool==="goal"){
+      if(isStart(r,c) || isGoal(r,c)) return;
+      goal = {r:r,c:c}; grid[r][c] = "."; changed = true;
+    } else {
+      if(isStart(r,c) || isGoal(r,c)) return;
+      if(tool==="wall") grid[r][c] = (grid[r][c]==="#") ? "." : "#";
+      else if(tool==="slow") grid[r][c] = (grid[r][c]==="~") ? "." : "~";
+      else grid[r][c] = ".";
+      changed = true;
+    }
+    if(!changed) return;
+    clearRunVisuals();
+    renderAll();
+    setRobot(start.r, start.c, "R");
+    resetStats();
+    document.querySelectorAll("#mapSeg button").forEach(function(b){
+      b.setAttribute("aria-pressed","false");
+    });
+    setStatus("Grid edited — press “Run Search” so the robot can plan again");
+  }
+
+  var painting = false;
+  cellsEl.addEventListener("pointerdown", function(e){
+    var btn = e.target.closest(".cell");
+    if(!btn) return;
+    painting = true;
+    applyTool(+btn.dataset.r, +btn.dataset.c);
+  });
+  cellsEl.addEventListener("pointerover", function(e){
+    if(!painting || e.pointerType !== "mouse") return;
+    if(tool!=="wall" && tool!=="slow" && tool!=="erase") return;
+    var btn = e.target.closest(".cell");
+    if(!btn) return;
+    /* drag-paint sets instead of toggling */
+    var r = +btn.dataset.r, c = +btn.dataset.c;
+    if(running || isStart(r,c) || isGoal(r,c)) return;
+    var want = tool==="wall" ? "#" : tool==="slow" ? "~" : ".";
+    if(grid[r][c] === want) return;
+    grid[r][c] = want;
+    clearRunVisuals(); renderAll(); setRobot(start.r,start.c,"R"); resetStats();
+    document.querySelectorAll("#mapSeg button").forEach(function(b){
+      b.setAttribute("aria-pressed","false");
+    });
+    setStatus("Grid edited — press “Run Search” so the robot can plan again");
+  });
+  window.addEventListener("pointerup", function(){ painting = false; });
+
+  loadMap("walls");
+})();
+</script>
+</body>
+</html>

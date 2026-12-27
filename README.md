@@ -4,7 +4,7 @@ A delivery robot moves on a 10×10 grid and finds the cheapest route to its goal
 
 **Live demo:** https://abdo-barakat-cs.github.io/robodliver/
 
-![RoboDliver web interface](screenshot.png)
+![RoboDliver web interface](screenshot.jpg)
 
 ## What it does
 
